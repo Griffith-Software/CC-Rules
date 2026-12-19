@@ -4,6 +4,8 @@ CC Rules is a Claude Code plugin for rules you can actually see and edit. Rules 
 in the back end of a chat: they live in plain Markdown checklists, at three levels. Every chat loads them, and when you
 say "make a rule for this chat", Claude updates that list and tells you exactly what changed.
 
+**Product page:** [griffith.software/CCRules](https://griffith.software/CCRules)
+
 ```markdown
 # Global rules
 
