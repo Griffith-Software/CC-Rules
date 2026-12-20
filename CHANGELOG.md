@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **CC Rules no longer reads chat transcripts.** Outside the desktop app, it took a chat's name from the transcript. The
+  name now comes from Claude Code itself, which passes it to the plugin's hooks. Rules files stay linked to their chats
+  as before.
+- **Find Hidden Rules no longer looks in Claude's memory.** It still finds rules in `CLAUDE.md` files, `.claude/rules/`,
+  rules files and old Chat Rules files. Undo still puts back a memory note moved or removed by an earlier version.
+- The plugin's manifest has its icon and links to its documentation, support, privacy policy and terms.
+- README: examples and a Support section.
+
 ## 1.2.0 (2026-11-22)
 
 - **History.** CC Rules keeps a record of every change to your rules in `~/.claude/cc-rules/history.jsonl`: added,

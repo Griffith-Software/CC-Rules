@@ -22,7 +22,7 @@ function hookOutput(input, env = process.env) {
     const where = resolve({
       sessionId: input.session_id,
       cwd: env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
-      transcriptPath: input.transcript_path,
+      sessionTitle: input.session_title,
       env,
       hints: before || {},
     });

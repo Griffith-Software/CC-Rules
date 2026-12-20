@@ -5,13 +5,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { snapshotFile } = require('./where');
 const { allRules, renumberText } = require('./rulebook');
 
 const LEVEL_WORD = { global: 'global', project: 'project', chat: 'this chat' };
-
-function snapshotFile(home, sessionId) {
-  return path.join(home, '.state', `${sessionId}.json`);
-}
 
 function read(home, sessionId) {
   try {

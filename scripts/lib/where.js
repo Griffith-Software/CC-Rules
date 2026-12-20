@@ -42,46 +42,25 @@ function cleanName(name) {
   return typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() || null : null;
 }
 
-// The newest name Claude Code recorded in the chat's transcript, if any
-// (from /rename, --name or the desktop app).
-function transcriptTitle(file) {
-  if (!file) return null;
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-  const at = text.lastIndexOf('"type":"custom-title"');
-  if (at === -1) return null;
-  const start = text.lastIndexOf('\n', at) + 1;
-  const end = text.indexOf('\n', at);
-  try {
-    return cleanName(JSON.parse(text.slice(start, end === -1 ? undefined : end)).customTitle);
-  } catch {
-    return null;
-  }
+// Where snapshot.js keeps what Claude was last told about a chat.
+function snapshotFile(home, sessionId) {
+  return path.join(home, '.state', `${sessionId}.json`);
 }
 
-function findTranscript(env, sessionId) {
-  const projects = path.join(claudeDir(env), 'projects');
-  let dirs = [];
+// The chat's name when CC Rules last saw it. Claude Code gives the name to the
+// hooks only, so the panel and the command line take it from here.
+function savedTitle(home, sessionId) {
   try {
-    dirs = fs.readdirSync(projects);
+    return cleanName(JSON.parse(fs.readFileSync(snapshotFile(home, sessionId), 'utf8')).chatTitle);
   } catch {
     return null;
   }
-  for (const dir of dirs) {
-    const file = path.join(projects, dir, `${sessionId}.jsonl`);
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
 }
 
 // { sessionId, cwd, home, project: { kind, id, name }, groups, chatTitle, desktopRecord, warnings }
 // project.kind is "group" (id = the group's ID) or "folder" (id = the folder);
 // groups lists every desktop sidebar group, for moving a rule to another one.
-function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, transcriptPath, env = process.env, hints = {} } = {}) {
+function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, env = process.env, hints = {} } = {}) {
   if (sessionId) checkSessionId(sessionId);
   const where = {
     sessionId: sessionId || null,
@@ -107,9 +86,9 @@ function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, transcri
       ? { kind: 'group', id: info.group.id, name: cleanName(info.group.name) || 'Unnamed group' }
       : { kind: 'folder', id: where.cwd, name: path.basename(where.cwd) || where.cwd };
   if (sessionId && !where.chatTitle) {
-    where.chatTitle = cleanName(sessionTitle) || transcriptTitle(transcriptPath || findTranscript(env, sessionId));
+    where.chatTitle = cleanName(sessionTitle) || savedTitle(where.home, sessionId);
   }
   return where;
 }
 
-module.exports = { RulesError, checkSessionId, claudeDir, homeDir, resolve };
+module.exports = { RulesError, checkSessionId, claudeDir, homeDir, snapshotFile, resolve };

@@ -8,6 +8,11 @@
   },
   "homepage": "https://github.com/Griffith-Software/CC-Rules",
   "repository": "https://github.com/Griffith-Software/CC-Rules",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/Griffith-Software/CC-Rules",
+  "supportUrl": "https://griffith.software/feedback",
+  "privacyPolicyUrl": "https://griffith.software/CCRules#privacy",
+  "termsOfServiceUrl": "https://griffith.software/terms",
   "license": "SEE LICENSE IN LICENSE",
   "types": "./types/index.d.ts",
   "keywords": [

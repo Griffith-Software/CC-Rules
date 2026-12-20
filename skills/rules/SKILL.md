@@ -1,6 +1,6 @@
 ---
 name: rules
-description: Show and change the user's visible chat rules (CC Rules plugin; typed on its own, /rules opens the CC Rules panel), at three levels - global (every chat), project (every chat in this project) and this chat. Use when the user says "make a rule for this chat", "make a rule for this project" or "make a rule for every chat" / "add a global rule", asks to add, edit, remove, pause, resume or move a rule, refers to a rule by ID such as GR3, PR2 or CR1, asks what rules are active, asks to reload the rules, or asks to find hidden, stray or leftover rules (in CLAUDE.md files, Claude's memory or rules files) and move them into CC Rules or clean them out.
+description: Show and change the user's visible chat rules (CC Rules plugin; typed on its own, /rules opens the CC Rules panel), at three levels - global (every chat), project (every chat in this project) and this chat. Use when the user says "make a rule for this chat", "make a rule for this project" or "make a rule for every chat" / "add a global rule", asks to add, edit, remove, pause, resume or move a rule, refers to a rule by ID such as GR3, PR2 or CR1, asks what rules are active, asks to reload the rules, or asks to find hidden, stray or leftover rules (in CLAUDE.md files or rules files) and move them into CC Rules or clean them out.
 argument-hint: "[list | add <rule> | add --level project|global <rule> | edit GR3 <text> | remove GR3 | pause GR3 | resume GR3 | move CR3 --to global|project|chat]"
 ---
 
@@ -115,13 +115,13 @@ command fails, show the error and suggest the fix, for example `list` to see the
 ## Finding hidden rules
 
 Rules can also sit outside CC Rules, where the panel can't show them: in `CLAUDE.md`, `CLAUDE.local.md` and
-`AGENTS.md` files, `.claude/rules/`, Claude's memory ("feedback" notes), Markdown files with "rules" in the name,
+`AGENTS.md` files, `.claude/rules/`, Markdown files with "rules" in the name,
 and old Chat Rules files. When the user asks to find or tidy up those rules:
 
 1. Run `scan`. Each rule found has an ID like `H1a2b3c`, its file and line, and the heading it sits under.
 2. Show them grouped by file and ask what to do with each, or with a group: move it into CC Rules, remove it from its
    file, or keep it where it is. Under a rule, `suggested:` names the project (`group:<id>`) and chat (`session:<id>`)
-   it seems written for, worked out from its heading, folder or memory note, and `global` for one under a "Global"
+   it seems written for, worked out from its heading or folder, and `global` for one under a "Global"
    heading. Offer those first. In a `CLAUDE.md` file, say when a line looks like a note on how the program works rather
    than a rule: those usually belong where they are. Rules CC Rules already has aren't listed.
 3. Before `adopt`, do the same conflict check as for `add`.

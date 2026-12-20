@@ -73,6 +73,23 @@ test('SessionStart uses the session title from its input outside the desktop app
   assert.deepEqual(list(w.chats), ['Renamed with rename.md']);
 });
 
+test('outside the desktop app a mid-chat rename reaches the file, the command line and the panel', (t) => {
+  const w = world(t);
+  hook(SESSION_START, w, input(w, { session_title: 'First name' }));
+  assert.match(cli(w, ['add', 'Keep replies short']).out, /chats\/First name\.md/);
+  const prompt = (extra) => hook(PROMPT_CHECK, w, input(w, { hook_event_name: 'UserPromptSubmit', source: undefined, ...extra }));
+  assert.equal(prompt({ session_title: 'First name' }), null);
+  assert.match(prompt({ session_title: 'Second name' }).systemMessage, /match its name: Second name\.md/);
+  assert.deepEqual(list(w.chats), ['Second name.md']);
+  const view = JSON.parse(cli(w, ['list', '--json', '--no-snapshot']).out);
+  assert.equal(view.chatTitle, 'Second name');
+  assert.ok(view.watch.some((file) => file.endsWith(`/.state/${SESSION}.json`)), 'the panel notices the saved name');
+  // A hook with no name (an older Claude Code, say) keeps the saved one.
+  assert.equal(prompt(), null);
+  assert.deepEqual(list(w.chats), ['Second name.md']);
+  assert.match(read(path.join(w.chats, 'Second name.md')), /CR1: Keep replies short/);
+});
+
 test('problems become a message for the user, never a failed session', (t) => {
   const w = world(t);
   const out = hook(SESSION_START, w, input(w, { session_id: '../bad' }));

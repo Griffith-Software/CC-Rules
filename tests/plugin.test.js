@@ -15,6 +15,10 @@ test('plugin.json names the plugin and declares the Node.js path option', () => 
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.equal(manifest.license, 'SEE LICENSE IN LICENSE');
   assert.equal(manifest.repository, 'https://github.com/Griffith-Software/CC-Rules');
+  assert.ok(fs.existsSync(path.join(PLUGIN, manifest.icon)), 'the icon is in the plugin');
+  for (const key of ['documentationUrl', 'supportUrl', 'privacyPolicyUrl', 'termsOfServiceUrl']) {
+    assert.match(manifest[key], /^https:\/\//, key);
+  }
   const option = manifest.userConfig.node_path;
   assert.equal(option.type, 'string');
   // userConfig options are strict: an unknown key stops the plugin loading.

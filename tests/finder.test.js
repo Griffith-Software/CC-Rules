@@ -83,6 +83,7 @@ test('every place rules hide is searched, and skipped folders and CC Rules itsel
   write(path.join(w.root, 'a', 'b', 'c', 'd', 'CLAUDE.md'), '- Too deep to look at.\n');
   write(path.join(w.root, '.claude', 'chat-rules', 'PROJECT.md'), '- [x] R4: Use metric units\n');
   write(path.join(w.root, '.claude', 'cc-rules', 'PROJECT.md'), '- [x] PR1: Already in CC Rules\n');
+  // Claude's memory is never read.
   write(path.join(memoryDir(w), 'feedback-x.md'), '---\nname: x\ndescription: d\nmetadata:\n  type: feedback\n---\n\nNever add AI credits to commits.\n\n**Why:** asked.\n');
   write(path.join(memoryDir(w), 'project-y.md'), '---\nname: y\ndescription: d\nmetadata:\n  type: project\n---\n\nNever mind, a project note.\n');
   const found = scanned(w);
@@ -91,12 +92,9 @@ test('every place rules hide is searched, and skipped folders and CC Rules itsel
     'Ask before deleting files.',
     'Deploy on Fridays only after a review.',
     'Keep the README current.',
-    'Never add AI credits to commits.',
     'Prefer short sentences.',
     'Use metric units',
   ]);
-  const memory = found.items.find((i) => i.kind === 'memory');
-  assert.equal(memory.label, "Claude's memory (My Project): feedback-x.md");
 });
 
 test('move into CC Rules takes the rule out of its file, with a backup; undo puts it all back', (t) => {
@@ -156,20 +154,44 @@ test('a hidden rule can go to another sidebar group', (t) => {
   assert.match(bad.err, /No sidebar group "Nowhere"\. Groups: Apps, Websites\./);
 });
 
-test('remove takes it out; for a memory note the note and its index line go, and undo restores both', (t) => {
+test('remove takes it out, and undo restores it', (t) => {
+  const w = world(t);
+  const file = path.join(w.root, 'CLAUDE.md');
+  write(file, '- Never add AI credits.\n');
+  const [item] = scanned(w).items;
+  assert.match(finder.clean(where(w), w.env, item.id), /^Removed from CLAUDE\.md: Never add AI credits\./);
+  assert.equal(read(file), '');
+  finder.undo(where(w), rulebook.removeFromFile);
+  assert.equal(read(file), '- Never add AI credits.\n');
+});
+
+test("Claude's memory is never read, even from a chat running inside ~/.claude", (t) => {
+  const w = world(t);
+  write(path.join(w.claude, 'projects', 'p', 'CLAUDE.md'), '- Never read this one.\n');
+  write(path.join(w.claude, 'projects', 'p', 'memory', 'my-rules.md'), '- Never read this either.\n');
+  for (const cwd of [w.claude, path.join(w.claude, 'projects', 'p')]) {
+    const found = finder.scan(where(w, { cwd }), w.env);
+    assert.deepEqual(texts(found).filter((text) => /read this/.test(text)), []);
+  }
+});
+
+test('undo puts back a memory note that 1.2.0 or earlier moved', (t) => {
   const w = world(t);
   const dir = memoryDir(w);
-  const note = '---\nname: x\ndescription: d\nmetadata:\n  type: feedback\n---\n\nNever add AI credits.\n';
-  const index = '- [X](feedback-x.md) — no AI credits\n- [Y](project-y.md) — a project\n';
-  write(path.join(dir, 'feedback-x.md'), note);
-  write(path.join(dir, 'MEMORY.md'), index);
-  const [item] = scanned(w).items;
-  assert.match(finder.clean(where(w), w.env, item.id), /^Removed from Claude's memory \(My Project\): feedback-x\.md: Never add AI credits\./);
-  assert.equal(exists(path.join(dir, 'feedback-x.md')), false);
-  assert.equal(read(path.join(dir, 'MEMORY.md')), '- [Y](project-y.md) — a project\n');
-  finder.undo(where(w), rulebook.removeFromFile);
-  assert.equal(read(path.join(dir, 'feedback-x.md')), note);
-  assert.equal(read(path.join(dir, 'MEMORY.md')), index);
+  const note = path.join(dir, 'feedback-x.md');
+  const index = path.join(dir, 'MEMORY.md');
+  const backup = path.join(w.home, '.backups', '20261122-100000-1');
+  write(path.join(backup, '1-feedback-x.md'), 'the note');
+  write(path.join(backup, '2-MEMORY.md'), 'the index');
+  write(index, 'without its line');
+  write(w.global, '- [x] GR1: Never add AI credits.\n');
+  const files = [{ path: note, copy: '1-feedback-x.md' }, { path: index, copy: '2-MEMORY.md' }];
+  const change = { action: 'move', text: 'Never add AI credits.', label: "Claude's memory (p): feedback-x.md", files, ruleId: 'GR1', ruleFile: w.global };
+  write(path.join(backup, 'change.json'), JSON.stringify(change));
+  assert.match(finder.undo(where(w), rulebook.removeFromFile), /put Claude's memory \(p\): feedback-x\.md back and took GR1 back out/);
+  assert.equal(read(note), 'the note');
+  assert.equal(read(index), 'the index');
+  assert.ok(!read(w.global).includes('AI credits'));
 });
 
 test('keep stops listing a rule; a file changed since the scan is refused', (t) => {

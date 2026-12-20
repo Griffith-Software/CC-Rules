@@ -135,9 +135,10 @@ loads. **Find Hidden Rules**, at the bottom of the panel, looks in:
 - Claude Code's own instruction files: `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md`, plus `.claude/rules/`. It checks
   your user folder (`~/.claude`), the chat's folder, every folder above it, and folders up to three levels below it.
   It skips dependency and build folders such as `node_modules`.
-- "Feedback" notes in Claude's memory (`~/.claude/projects/*/memory`): the lessons it saved about how you work.
 - Markdown files with "rules" in the name, such as an exported list of rules.
 - Files left over from Chat Rules, this plugin's old name.
+
+It doesn't look in Claude's memory. For a rule saved there, ask Claude to make it a CC Rules rule.
 
 In a rules file, every list item counts. In a mixed file such as `CLAUDE.md`, only a short line that reads as an
 instruction counts ("Never push to main", "Ask before deleting files"). Lines under headings such as "Things learned
@@ -156,14 +157,14 @@ list sends the rule there at once and takes it out of its file:
 - **Keep It Where It Is**: leaves it and stops listing it. **Keep All** does that for every rule found in one file.
 
 To suggest a project and chat, CC Rules works out which program a rule belongs to: from a heading such as "Project:
-Benchdrop", the folder its `CLAUDE.md` sits in, or the program a memory note was saved for. It then finds the desktop
+Benchdrop", or the folder its `CLAUDE.md` sits in. It then finds the desktop
 chats with that program's name or folder. A chat named exactly that wins over one that only contains it, and a long
 name one or two letters off (a typo) still matches. A rule under a "Global" heading, or in your own `~/.claude`, gets
 Global marked *Suggested*. **Remove** takes the rule out of its file without adding it anywhere.
 
 Once the list is up, **Find Hidden Rules** becomes **Look Again**, and **Undo Last Change** appears beside it. Every move
-and removal backs up the file first, in `~/.claude/cc-rules/.backups/`. **Undo Last Change** puts the latest one back, including taking a moved rule back out of CC Rules. A memory note that's moved or removed goes into the
-backup along with its line in `MEMORY.md`. You can also ask Claude: "find my hidden rules".
+and removal backs up the file first, in `~/.claude/cc-rules/.backups/`. **Undo Last Change** puts the latest one back, including taking a moved rule back out of CC Rules.
+You can also ask Claude: "find my hidden rules".
 
 ## Making and changing rules
 
@@ -189,6 +190,50 @@ the active rules at all three levels. If it contradicts one, Claude makes no cha
 asks which wins: keep the old rule, or use the new one and pause or remove the old one. It also tells you when the
 level order matters: a new chat rule can't beat an active global rule, and pausing a global rule affects every chat.
 Exact duplicates are refused outright, with a pointer to the existing rule.
+
+## Examples
+
+**Set rules at all three levels.** Say these to Claude, one at a time, in a folder called Recipe App:
+
+> Make a rule for every chat: always answer in plain English
+>
+> Make a rule for this project: use metric units
+>
+> Make a rule for this chat: keep replies under 200 words
+
+CC Rules confirms each one, and Claude follows it from then on:
+
+```
+Added GR1 to global rules: Always answer in plain English
+Added PR1 to project "Recipe App": Use metric units
+Added CR1 to this chat: Keep replies under 200 words
+```
+
+**Pause a rule, then remove it.** With three global rules, say "pause GR2". The rule stays in the file, unchecked. Then
+say "remove GR2", and the rule after it moves up:
+
+```
+Paused GR2 in global rules: Use British spelling
+```
+
+```
+Removed GR2 from global rules: Use British spelling
+Global rules renumbered: GR3 is now GR2.
+```
+
+**Move a rule out of a `CLAUDE.md` file.** If the folder's `CLAUDE.md` has the line "Never push to main without asking",
+say "find hidden rules". Claude lists it and asks what to do with it. Say "move it to this project":
+
+```
+Added PR2 to project "Recipe App": Never push to main without asking
+Took it out of CLAUDE.md. A backup is kept; "undo" puts it back.
+```
+
+Changed your mind? Say "undo that":
+
+```
+Undid the move of "Never push to main without asking": put CLAUDE.md back and took PR2 back out of CC Rules.
+```
 
 ## History
 
@@ -335,7 +380,7 @@ every ID before changing anything, so `remove GR2 GR5` removes the two rules you
 | `scripts/lib/where.js` | works out a chat's three files: global, its project (group or folder) and its own |
 | `scripts/lib/desktop.js` | finds the desktop app's data folder and reads the chat's name and sidebar group from it |
 | `scripts/lib/rulebook.js` | parsing, IDs, renames and line-by-line rewrites |
-| `scripts/lib/snapshot.js` | remembers what Claude was last told, in `~/.claude/cc-rules/.state/` |
+| `scripts/lib/snapshot.js` | remembers each chat's name and what Claude was last told, in `~/.claude/cc-rules/.state/` |
 | `scripts/lib/history.js` | the record of every change, and which rule an old number meant |
 | `scripts/lib/finder.js` | finds hidden rules, and moves, removes, keeps and undoes them, with backups in `.backups/` |
 
@@ -350,16 +395,15 @@ It reads:
 
 - its own rule files in `~/.claude/cc-rules/`, and `.claude/cc-rules/PROJECT.md` in a chat's folder
 - the desktop app's settings file and its record of each Code chat, for the chat's name and sidebar group
-- the chat's transcript, only for the newest chat name Claude Code recorded there
+- the chat's name, when Claude Code passes it to the plugin's hooks. CC Rules doesn't read chat transcripts or Claude's memory
 - when you use **Find Hidden Rules**: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` and `.claude/rules/` in your user
-  folder, the chat's folder, the folders above it and up to three levels below it; Claude's memory notes in
-  `~/.claude/projects/*/memory/`; Markdown files with "rules" in the name; and files left over from Chat Rules
+  folder, the chat's folder, the folders above it and up to three levels below it; Markdown files with "rules" in the name; and files left over from Chat Rules
 
 It writes to `~/.claude/cc-rules/` (rule files, `history.jsonl` and `history-state.json` with the record of changes to
-your rules, `.state/` with what Claude was last told in each chat,
-and `.backups/`), and to `.claude/cc-rules/PROJECT.md` when you add a folder project rule. It changes a file anywhere
-else only when you move or remove a hidden rule: it backs the file up first, then takes the rule's line out (a memory
-note moves into the backup), and **Undo Last Change** puts it back. The panel also remembers whether you closed it,
+your rules, `.state/` with each chat's name and what Claude was
+last told in it, and `.backups/`), and to `.claude/cc-rules/PROJECT.md` when you add a folder project rule. It changes a file anywhere
+else only when you move or remove a hidden rule: it backs the file up first, then takes the rule's line out,
+and **Undo Last Change** puts it back. The panel also remembers whether you closed it,
 in Claude Code's own plugin storage.
 
 ## Limits
@@ -368,7 +412,7 @@ in Claude Code's own plugin storage.
   app has moved them once already (October 2026, to `%LOCALAPPDATA%\Claude-Data\claude_<package>` on Windows), so
   CC Rules finds them from the Claude Code the app started instead of assuming a folder. If it still can't find or
   read them, chats fall back to folder project rules and you see a warning saying so; chat names then come from
-  Claude Code's transcript.
+  Claude Code, which passes on only a name you gave the chat (with `/rename` or `--name`).
 - Chat rules belong to one chat. Resuming a chat keeps them; `/clear` starts a new chat with no chat rules.
 - Renames are noticed at the next message (or `/rules` command), not the instant you rename.
 - Claude decides whether two rules contradict each other, so a subtle conflict can slip past. The tool itself only
@@ -402,7 +446,11 @@ claude plugin test .
 the archive back to verify it, and writes its SHA-256 to `../CCRules_v<version>.zip.sha256`. `claude plugin validate .` checks the manifests.
 
 Environment overrides, used by the tests: `CC_RULES_HOME` (rules home), `CC_RULES_DESKTOP_DIR` (desktop app data)
-and `CLAUDE_CONFIG_DIR` (Claude Code's config folder, for transcripts). Last checked against Claude Code 2.1.308.
+and `CLAUDE_CONFIG_DIR` (Claude Code's config folder). Last checked against Claude Code 2.1.308.
+
+## Support
+
+For questions, problems and security reports, use [griffith.software/feedback](https://griffith.software/feedback).
 
 ## Licence
 

@@ -4,7 +4,7 @@
 // when a chat starts, unless the person closed it by hand last time.
 //
 // "Find hidden rules" lists rules that live outside CC Rules (CLAUDE.md files,
-// .claude/rules, Claude's memory, rules files, old Chat Rules files). Each has
+// .claude/rules, rules files, old Chat Rules files). Each has
 // an "Assign to…" list (Global, the project and chat it seems written for,
 // this chat, any other project, or keep it where it is) and a Remove button.
 // Every move and removal is backed up first; "Undo last change" puts it back.
@@ -339,7 +339,7 @@ export const register: Register = (on, options) => {
               <Button key="hidden-close" label="Close" onPress={() => void update($, hidden, () => null)} />
             </Box>
             <Text dimColor>
-              Rules outside CC Rules: in CLAUDE.md files, .claude/rules, Claude's memory, rules files and old Chat Rules
+              Rules outside CC Rules: in CLAUDE.md files, .claude/rules, rules files and old Chat Rules
               files. Pick where each one goes from its list, which suggests the project and chat it was written for; or
               Remove it from its file.
             </Text>

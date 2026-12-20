@@ -25,7 +25,7 @@ export type MoveTarget = { value: string; label: string };
 // A rule found outside CC Rules, with the places it can be assigned to.
 export type HiddenItem = {
   id: string;
-  kind: 'line' | 'memory';
+  kind: 'line';
   label: string;
   line: number;
   section: string | null;

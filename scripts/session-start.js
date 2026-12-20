@@ -28,7 +28,6 @@ function hookOutput(input, env = process.env) {
       sessionId: input.session_id || null,
       cwd: env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
       sessionTitle: input.session_title,
-      transcriptPath: input.transcript_path,
       env,
     });
     const previous = where.sessionId ? snapshot.read(where.home, where.sessionId) : null;

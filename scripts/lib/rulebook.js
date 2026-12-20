@@ -19,7 +19,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { RulesError, checkSessionId } = require('./where');
+const { RulesError, checkSessionId, snapshotFile } = require('./where');
 const history = require('./history');
 
 const LEVELS = ['global', 'project', 'chat']; // highest first
@@ -735,6 +735,8 @@ function summaryText(state, { maxRules = 8, maxLength = 70 } = {}) {
 // changes can change what the panel shows.
 function viewData(state) {
   const { where } = state;
+  // Outside the desktop app, the hooks save the chat's name here.
+  const named = where.desktopRecord || !where.sessionId ? null : snapshotFile(where.home, where.sessionId);
   const level = (doc) => ({
     level: doc.level,
     label: doc.label,
@@ -747,7 +749,7 @@ function viewData(state) {
     chatTitle: where.chatTitle,
     levels: docs(state).map(level),
     notices: state.notices,
-    watch: [...docs(state).map((doc) => doc.file), where.desktopRecord, where.desktopConfig]
+    watch: [...docs(state).map((doc) => doc.file), where.desktopRecord, where.desktopConfig, named]
       .filter(Boolean)
       .map(slash),
   };

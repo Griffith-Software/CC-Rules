@@ -135,20 +135,21 @@ test('filing the chat under another group switches its project rules', (t) => {
   assert.equal(state.where.project.kind, 'folder');
 });
 
-test('outside the desktop app the chat name comes from the transcript or session title', (t) => {
+test('outside the desktop app the chat name comes from the hook, then from what was saved', (t) => {
   const w = world(t);
-  const transcript = path.join(w.claude, 'projects', 'C--x', `${SESSION}.jsonl`);
+  // The chat's transcript is never read, even when it holds a name.
   write(
-    transcript,
-    [
-      JSON.stringify({ type: 'user', message: 'hi' }),
-      JSON.stringify({ type: 'custom-title', customTitle: 'Old name', sessionId: SESSION }),
-      JSON.stringify({ type: 'custom-title', customTitle: 'New name', sessionId: SESSION }),
-      '',
-    ].join('\n'),
+    path.join(w.claude, 'projects', 'C--x', `${SESSION}.jsonl`),
+    `${JSON.stringify({ type: 'custom-title', customTitle: 'From transcript', sessionId: SESSION })}\n`,
   );
-  assert.equal(load(w).where.chatTitle, 'New name');
+  assert.equal(load(w).where.chatTitle, null);
+  write(path.join(w.home, '.state', `${SESSION}.json`), JSON.stringify({ chatTitle: 'Saved name' }));
+  assert.equal(load(w).where.chatTitle, 'Saved name');
   assert.equal(load(w, { sessionTitle: 'From hook' }).where.chatTitle, 'From hook');
+  write(path.join(w.home, '.state', `${SESSION}.json`), 'not json');
+  assert.equal(load(w).where.chatTitle, null);
+  desktopChat(w, { title: 'Desktop name' });
+  assert.equal(load(w, { sessionTitle: 'From hook' }).where.chatTitle, 'Desktop name');
 });
 
 test('desktop settings in an unknown layout fall back to the folder, with a warning', (t) => {

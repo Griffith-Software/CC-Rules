@@ -40,7 +40,7 @@ rule, PR3 the third project rule, CR3 the third chat rule. Removing or moving
 a rule closes the gap, and a moved rule gets the next ID at its new level.
 
 Hidden rules (rules outside CC Rules, in CLAUDE.md files, .claude/rules,
-Claude's memory, files named *rules*.md and old Chat Rules files):
+files named *rules*.md and old Chat Rules files):
   scan                          list them, each with an ID like H1a2b3c
   adopt <ID> --to <target>      move one into CC Rules: global, project, chat,
                                 group:<id or name> for another sidebar group,

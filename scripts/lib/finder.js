@@ -4,11 +4,12 @@
 // people tend to park rules:
 //
 //   ~/.claude/CLAUDE.md, ~/.claude/rules/**/*.md        Claude Code's own global instructions
-//   ~/.claude/projects/*/memory/*.md (type: feedback)   lessons Claude saved in its memory
 //   CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, AGENTS.md, .claude/rules/**/*.md
 //       in the chat's folder, the folders above it, and folders below it
 //   Markdown files with "rules" in the name, in and below the chat's folder
 //   old Chat Rules files (~/.claude/chat-rules, <folder>/.claude/chat-rules)
+//
+// Claude's own project data and memory (~/.claude/projects) are never read.
 //
 // In rules files every list item counts as a rule. In mixed files such as
 // CLAUDE.md, only lines that read as instructions do ("Never...", "Always
@@ -142,16 +143,6 @@ function blocks(text) {
   return found;
 }
 
-// Lessons Claude saved in its memory: one rule per file of type "feedback".
-function memoryRule(text) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-  if (!m || !/^\s*type:\s*feedback\s*$/m.test(m[1])) return null;
-  const description = /^description:\s*"?(.*?)"?\s*$/m.exec(m[1]);
-  const lead = m[2].split(/\r?\n\s*\r?\n|\*\*Why:\*\*/)[0];
-  const rule = cleanText(lead.replace(/\r?\n/g, ' ')) || (description ? cleanText(description[1]) : '');
-  return rule ? rule.replace(/\[\[([^\]]+)\]\]/g, '$1') : null;
-}
-
 // --- Where to look -----------------------------------------------------------
 
 function isFile(file) {
@@ -182,19 +173,15 @@ function slash(file) {
   return file.split(path.sep).join('/');
 }
 
-// Claude Code names a project's memory folder after its path, every other
-// character a dash: C:\Users\me\Desktop\My Programs -> C--Users-me-Desktop-My-Programs.
-function encodePath(dir) {
-  return path.resolve(dir).replace(/[^A-Za-z0-9]/g, '-');
-}
-
 // Every file worth reading, with what kind it is and how to describe it.
 // CC Rules' own folder-project files met on the way go into `ccFiles`.
 function places(where, env, ccFiles = []) {
   const root = where.cwd;
   const claude = claudeDir(env);
   const own = [path.resolve(where.home), path.resolve(root, '.claude', 'cc-rules')].map((p) => p.toLowerCase());
-  const isOwn = (file) => own.some((dir) => path.resolve(file).toLowerCase().startsWith(dir + path.sep));
+  // Claude's project data and memory are off limits, even if the chat's folder holds them.
+  own.push(path.resolve(claude, 'projects').toLowerCase());
+  const skip = (file) => own.some((dir) => path.resolve(file).toLowerCase().startsWith(dir + path.sep));
   const label = (file) => {
     const rel = path.relative(root, file);
     if (!rel.startsWith('..') && !path.isAbsolute(rel)) return slash(rel);
@@ -204,7 +191,7 @@ function places(where, env, ccFiles = []) {
   };
   const out = new Map();
   const add = (file, kind, extra = {}) => {
-    if (!isOwn(file) && isFile(file)) {
+    if (!skip(file) && isFile(file)) {
       out.set(path.resolve(file).toLowerCase(), { file, kind, label: extra.label || label(file), ...extra });
     }
   };
@@ -246,23 +233,6 @@ function places(where, env, ccFiles = []) {
   for (const dir of [path.join(claude, 'chat-rules'), path.join(root, '.claude', 'chat-rules')]) {
     for (const file of markdownUnder(dir)) add(file, 'rules');
   }
-  // Claude's memory, for every project.
-  const projects = path.join(claude, 'projects');
-  const rootCode = encodePath(root);
-  for (const entry of listDir(projects)) {
-    if (!entry.isDirectory()) continue;
-    const memory = path.join(projects, entry.name, 'memory');
-    let project = entry.name;
-    if (entry.name === rootCode) project = path.basename(root);
-    else if (entry.name.startsWith(`${rootCode}-`)) project = entry.name.slice(rootCode.length + 1);
-    for (const e of listDir(memory)) {
-      if (e.isFile() && e.name.endsWith('.md') && e.name !== 'MEMORY.md') {
-        // The chat folder's own memory names no particular program.
-        const names = entry.name === rootCode ? [] : [project];
-        add(path.join(memory, e.name), 'memory', { label: `Claude's memory (${project}): ${e.name}`, names });
-      }
-    }
-  }
   return [...out.values()];
 }
 
@@ -300,9 +270,9 @@ function squash(text) {
 
 // What a rule's place says about where it belongs: Global, for one in your
 // own ~/.claude or under a "Global" heading; the program it names, for one
-// under "Project: X" or in a program's folder or memory.
+// under "Project: X" or in a program's folder.
 function hints(item, root) {
-  const names = [...(item.names || [])];
+  const names = [];
   let global = Boolean(item.user);
   if (item.section) {
     if (/^global\b|every chat/i.test(item.section)) global = true;
@@ -387,11 +357,7 @@ function itemsIn(place) {
     return [];
   }
   // What the file says about where its rules belong (see hints).
-  const from = { file: place.file, label: place.label, place: place.kind, user: Boolean(place.user), names: place.names || [] };
-  if (place.kind === 'memory') {
-    const rule = memoryRule(text);
-    return rule ? [{ ...from, id: itemId(place.file, text), kind: 'memory', line: 1, section: null, text: rule }] : [];
-  }
+  const from = { file: place.file, label: place.label, place: place.kind, user: Boolean(place.user) };
   const lines = text.split(/\r?\n/);
   return blocks(text)
     .filter((b) => usable(b.text) && (place.kind === 'rules' ? b.isList || ruleLike(b.text) : mixedRule(b)))
@@ -465,23 +431,8 @@ function writeLines(file, lines, eol, bom) {
   fs.writeFileSync(file, (bom ? '\uFEFF' : '') + lines.join(eol), 'utf8');
 }
 
-// Takes the item out of its file. A memory note moves into the backup instead
-// of being deleted, and its line in MEMORY.md goes too.
+// Takes the item out of its file.
 function takeOut(item, backup) {
-  if (item.kind === 'memory') {
-    backup.keep(item.file);
-    const index = path.join(path.dirname(item.file), 'MEMORY.md');
-    if (isFile(index)) {
-      backup.keep(index);
-      const text = fs.readFileSync(index, 'utf8');
-      const eol = text.includes('\r\n') ? '\r\n' : '\n';
-      const name = path.basename(item.file);
-      const kept = text.split(/\r?\n/).filter((line) => !line.includes(`(${name})`));
-      writeLines(index, kept, eol, text.startsWith('\uFEFF'));
-    }
-    fs.rmSync(item.file);
-    return;
-  }
   backup.keep(item.file);
   const text = fs.readFileSync(item.file, 'utf8');
   const bom = text.startsWith('\uFEFF');
