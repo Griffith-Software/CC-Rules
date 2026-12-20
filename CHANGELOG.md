@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1 (2026-12-20)
 
 - **CC Rules no longer reads chat transcripts.** Outside the desktop app, it took a chat's name from the transcript. The
   name now comes from Claude Code itself, which passes it to the plugin's hooks. Rules files stay linked to their chats
